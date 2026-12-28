@@ -1,0 +1,21 @@
+# Optional Kyverno CLI exercise. Review compatibility before installing a controller.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: ks-owner-reference
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+  - name: require-owner
+    match:
+      any:
+      - resources:
+          kinds: [Pod]
+          namespaces: [ks-policy]
+    validate:
+      message: "Owner label is required"
+      pattern:
+        metadata:
+          labels:
+            security.example.com/owner: "?*"

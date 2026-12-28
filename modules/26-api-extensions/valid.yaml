@@ -1,0 +1,8 @@
+apiVersion: security.example.com/v1
+kind: LabReview
+metadata:
+  name: sample
+  namespace: ks-extension
+spec:
+  owner: platform
+  decision: pending

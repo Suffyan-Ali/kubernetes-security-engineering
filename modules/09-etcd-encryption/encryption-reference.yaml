@@ -1,0 +1,11 @@
+# REFERENCE ONLY. Bootstrap generates the actual config with a random private key.
+apiVersion: apiserver.config.k8s.io/v1
+kind: EncryptionConfiguration
+resources:
+- resources: [secrets]
+  providers:
+  - aescbc:
+      keys:
+      - name: lab-key-1
+        secret: REPLACE_WITH_RANDOM_BASE64_32_BYTE_KEY
+  - identity: {}

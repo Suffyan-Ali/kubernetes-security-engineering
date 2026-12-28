@@ -1,0 +1,18 @@
+# OPTIONAL: requires Prometheus Operator CRD and matching ruleSelector.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ks-api-security-reference
+  namespace: monitoring
+spec:
+  groups:
+  - name: ks-api-security
+    rules:
+    - alert: KubernetesApiForbiddenBurst
+      expr: sum(rate(apiserver_request_total{code="403"}[5m])) > 1
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Investigate sustained API forbidden requests"
+        description: "Illustrative threshold; compare baseline and correlate with audit."

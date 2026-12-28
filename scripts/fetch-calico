@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/cluster/versions.env"
+[[ "$CALICO_VERSION" == v3.33.1 ]] || { echo "Review cluster/source-checksums.sha256 before changing the Calico release." >&2; exit 2; }
+mkdir -p "$ROOT/.private/calico"
+tmp="$(mktemp -d "$ROOT/.private/calico/download.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
+base="https://raw.githubusercontent.com/projectcalico/calico/$CALICO_VERSION/manifests"
+for f in v3_projectcalico_org.yaml tigera-operator.yaml; do
+  curl --fail --location --proto '=https' --tlsv1.2 "$base/$f" -o "$tmp/$f"
+done
+(cd "$tmp"; sha256sum -c "$ROOT/cluster/source-checksums.sha256")
+for f in v3_projectcalico_org.yaml tigera-operator.yaml; do
+  mv "$tmp/$f" "$ROOT/.private/calico/$f"
+done
+echo "Pinned manifest checksums verified. Review .private/calico and cluster/calico-installation.yaml."
+echo "These checksums pin source bytes; they are not upstream signature verification. Then run scripts/install-calico --reviewed."

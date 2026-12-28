@@ -1,0 +1,2 @@
+id,asset,threat,likelihood,impact,control,owner,evidence,residual_risk,status,review_date
+R-001,API server,Unapproved deployment,medium,high,RBAC and admission,Platform team,redacted test,review,open,YYYY-MM-DD

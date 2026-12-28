@@ -1,0 +1,4 @@
+release,commit_reviewed,builder,signature_verified,tested_digest,deployed_digest,sbom,unresolved_critical
+A,yes,approved,yes,demo-A,demo-A,yes,0
+B,yes,approved,yes,demo-B,demo-X,yes,0
+C,yes,unknown,yes,demo-C,demo-C,yes,1

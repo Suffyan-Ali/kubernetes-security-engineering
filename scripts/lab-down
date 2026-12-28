@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "${1:-}" == "--delete-ks-lab" ]] || { echo "This destroys only the kind cluster ks-lab. Pass --delete-ks-lab to confirm."; exit 2; }
+kind delete cluster --name ks-lab
+echo "Private keys and configuration remain locally. Archive securely or delete manually after confirming cluster removal."

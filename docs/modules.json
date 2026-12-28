@@ -1,0 +1,176 @@
+[
+  [
+    "00-ubuntu-lab",
+    "Ubuntu workstation and isolated lab",
+    "Foundation",
+    4
+  ],
+  [
+    "01-threat-model",
+    "Architecture, trust boundaries and threat modeling",
+    "Foundation",
+    4
+  ],
+  [
+    "02-linux-security",
+    "Linux security, containers and kernel isolation",
+    "Foundation",
+    5
+  ],
+  [
+    "03-api-authentication",
+    "API server TLS, authentication and PKI",
+    "Intermediate",
+    5
+  ],
+  [
+    "04-rbac",
+    "Authorization, RBAC and least privilege",
+    "Intermediate",
+    6
+  ],
+  [
+    "05-workload-identity",
+    "ServiceAccounts, projected tokens and workload identity",
+    "Intermediate",
+    4
+  ],
+  [
+    "06-pod-security",
+    "Pod Security Standards and Admission (PSA)",
+    "Intermediate",
+    5
+  ],
+  [
+    "07-workload-hardening",
+    "Secure deployment design and runtime isolation",
+    "Intermediate",
+    5
+  ],
+  [
+    "08-secrets-storage",
+    "Secrets, ConfigMaps, persistent data and CSI security",
+    "Intermediate",
+    6
+  ],
+  [
+    "09-etcd-encryption",
+    "etcd security, key management and encryption at rest",
+    "Advanced",
+    5
+  ],
+  [
+    "10-network-policy",
+    "NetworkPolicy, CNI, DNS and lateral movement prevention",
+    "Intermediate",
+    6
+  ],
+  [
+    "11-ingress-tls",
+    "Ingress, Gateway API, TLS and service-mesh security",
+    "Advanced",
+    5
+  ],
+  [
+    "12-admission-policy",
+    "Admission control, CEL, Kyverno and OPA Gatekeeper",
+    "Advanced",
+    6
+  ],
+  [
+    "13-image-security",
+    "Image hardening, registries, vulnerabilities and SBOM",
+    "Advanced",
+    6
+  ],
+  [
+    "14-signing-provenance",
+    "Cryptographic signing, attestations and supply-chain trust",
+    "Advanced",
+    5
+  ],
+  [
+    "15-devsecops-gitops",
+    "Secure CI/CD, GitOps and infrastructure as code",
+    "Advanced",
+    6
+  ],
+  [
+    "16-runtime-security",
+    "Runtime detection, Falco, eBPF and response engineering",
+    "Advanced",
+    6
+  ],
+  [
+    "17-api-audit",
+    "Kubernetes API auditing and evidence",
+    "Advanced",
+    5
+  ],
+  [
+    "18-observability",
+    "Monitoring, logging, SIEM, security metrics and alerting",
+    "Advanced",
+    5
+  ],
+  [
+    "19-control-plane-nodes",
+    "Control plane, kubelet, container runtime and host hardening",
+    "Expert",
+    7
+  ],
+  [
+    "20-multitenancy",
+    "Multi-tenancy, scheduling isolation, quotas and availability",
+    "Advanced",
+    5
+  ],
+  [
+    "21-compliance",
+    "CIS benchmarks, posture management and continuous vulnerability management",
+    "Expert",
+    6
+  ],
+  [
+    "22-incident-response",
+    "Incident response, controlled attack scenarios and forensics",
+    "Expert",
+    6
+  ],
+  [
+    "23-backup-recovery",
+    "Backup, disaster recovery, resilience and safe upgrades",
+    "Expert",
+    5
+  ],
+  [
+    "24-managed-cloud",
+    "Managed Kubernetes security: AWS EKS, GKE and AKS",
+    "Expert",
+    7
+  ],
+  [
+    "25-ai-workload-security",
+    "AI/ML and GPU workload security on Kubernetes",
+    "Expert",
+    6
+  ],
+  [
+    "26-api-extensions",
+    "CRDs, operators, API aggregation and extension security",
+    "Expert",
+    5
+  ],
+  [
+    "27-app-security-debug",
+    "Application security, secure debugging and security testing strategy",
+    "Expert",
+    5
+  ],
+  [
+    "28-capstone",
+    "Capstone: secure a production-style application platform",
+    "Expert",
+    10
+  ]
+]

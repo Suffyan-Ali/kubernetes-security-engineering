@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Download a named GitHub release and check its published SHA-256 before local install.
+set -euo pipefail
+umask 077
+(( EUID != 0 )) || { echo 'Run as a normal user.'; exit 1; }
+if command -v minikube >/dev/null || [[ -e "$HOME/.local/bin/minikube" ]]; then
+  echo 'Minikube already exists. Check minikube version. No changes.'; exit 0
+fi
+python3 - <<'PY'
+import json, hashlib, os, pathlib, re, platform, shutil, tempfile, urllib.request
+arch={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine())
+if not arch: raise SystemExit('This installer supports Ubuntu amd64 and arm64 only.')
+name='minikube-linux-'+arch
+with urllib.request.urlopen('https://api.github.com/repos/kubernetes/minikube/releases/latest',timeout=45) as r:
+    release=json.load(r)
+tag=release['tag_name']
+if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',tag): raise SystemExit('Unexpected release tag.')
+asset=next((a for a in release['assets'] if a['name']==name),None)
+if not asset: raise SystemExit('Binary not found. See official Minikube releases.')
+digest=(asset.get('digest') or '').split(':')[-1]
+m=re.search(r'linux-'+arch+r':[^\n0-9a-fA-F]{0,8}([0-9a-fA-F]{64})',release.get('body') or '')
+if not digest and m: digest=m.group(1)
+if not re.fullmatch(r'[a-fA-F0-9]{64}',digest): raise SystemExit('Missing official checksum. Stop and review the release page.')
+if m and digest.lower()!=m.group(1).lower(): raise SystemExit('Conflicting checksums. Stop.')
+target=pathlib.Path.home()/'.local/bin/minikube'
+target.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+url='https://github.com/kubernetes/minikube/releases/download/'+tag+'/'+name
+print('Release',tag,'sha256',digest,flush=True)
+with tempfile.TemporaryFile() as tmp:
+    with urllib.request.urlopen(url,timeout=150) as r: shutil.copyfileobj(r,tmp)
+    tmp.seek(0)
+    sha=hashlib.sha256()
+    for chunk in iter(lambda:tmp.read(1<<20),b''): sha.update(chunk)
+    if sha.hexdigest()!=digest.lower(): raise SystemExit('Checksum mismatch. Nothing installed.')
+    tmp.seek(0)
+    with target.open('xb') as out: shutil.copyfileobj(tmp,out)
+    target.chmod(0o755)
+print('Installed',target)
+PY

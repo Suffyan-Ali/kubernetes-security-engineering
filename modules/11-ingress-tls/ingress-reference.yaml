@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lab
+  namespace: ks-tls
+spec:
+  ingressClassName: replace-with-approved-class
+  tls:
+  - hosts:
+    - lab.local
+    secretName: lab-tls
+  rules:
+  - host: lab.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web
+            port:
+              number: 8080

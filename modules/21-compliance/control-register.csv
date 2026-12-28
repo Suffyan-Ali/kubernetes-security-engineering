@@ -1,0 +1,4 @@
+control,scope,desired_state,actual_state,evidence,applicability,severity,owner,remediation,due,verified
+RBAC-01,app namespace,no wildcard grant,not assessed,,applicable,high,platform,review bindings,,no
+NET-01,app namespace,default deny,not assessed,,applicable,high,platform,test allow and deny,,no
+IMG-01,app image,digest and approved signature,not assessed,,applicable,high,release,verify artifact,,no

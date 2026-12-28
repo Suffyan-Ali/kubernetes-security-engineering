@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+k="$ROOT/scripts/k"; n=ks-capstone
+"$ROOT/scripts/test-network" "$n"
+for args in 'get secrets' 'create pods'; do
+  read -r verb resource <<< "$args"
+  got=$("$k" auth can-i "$verb" "$resource" -n "$n" --as=system:serviceaccount:ks-capstone:app 2>/dev/null || true)
+  [[ "$got" == no ]] || { echo "FAIL $args ($got)"; exit 1; }
+  echo "PASS: app denied $args"
+done
+got=$("$k" auth can-i get configmap/settings -n "$n" --as=system:serviceaccount:ks-capstone:app 2>/dev/null || true)
+[[ "$got" == yes ]]
+got=$("$k" auth can-i get configmap/other -n "$n" --as=system:serviceaccount:ks-capstone:app 2>/dev/null || true)
+[[ "$got" == no ]] || { echo "FAIL: app can read an unrelated ConfigMap"; exit 1; }
+echo "PASS: app allowed settings ConfigMap and denied unrelated ConfigMap"
+"$k" get ns "$n" -o json | jq -e '.metadata.labels["pod-security.kubernetes.io/enforce"] == "restricted"' >/dev/null
+echo "PASS: restricted namespace"
+uid=$("$k" -n "$n" exec deploy/web -- id -u)
+[[ "$uid" != 0 && "$uid" =~ ^[0-9]+$ ]]
+echo "PASS: application nonroot"
+if out=$("$k" apply --dry-run=server -f "$ROOT/modules/28-capstone/negative-dry-run-only.yaml" 2>&1); then
+  echo "FAIL: privileged fixture accepted"; exit 1
+fi
+grep -qi 'violates PodSecurity' <<< "$out" || { echo "INCONCLUSIVE: $out"; exit 1; }
+echo "PASS: PodSecurity rejected unsafe fixture"

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Fails closed on unexpected CLI, connectivity or permission errors.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+k() { ./bin/lab k -n ksec-demo "$@"; }
+fail() { printf 'FAIL  %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS  %s\n' "$*"; }
+can() {
+  local want=$1 verb=$2 resource=$3 ns=$4 out rc=0
+  out=$(./bin/lab k auth can-i "$verb" "$resource" -n "$ns" --as=system:serviceaccount:ksec-demo:observer) || rc=$?
+  [[ "$out" == "$want" ]] || fail "observer $verb $resource $ns expected $want. Result $out"
+  [[ "$want:$rc" == yes:0 || "$want:$rc" == no:1 ]] || fail "can-i returned $rc"
+  pass "observer $verb $resource in $ns = $out"
+}
+denied() {
+  local out
+  if out=$(k create --dry-run=server -f "$1" 2>&1); then fail "unexpected acceptance of $1"; fi
+  [[ "$out" == *"$2"* ]] || fail "expected $2, got $out"
+  pass "dry-run rejected $1 ($2)"
+}
+access() {
+  k get sa observer >/dev/null
+  can yes list pods ksec-demo
+  can no delete pods ksec-demo
+  can no get secrets ksec-demo
+  can no list pods default
+  denied tests/root-dry-run.yaml 'violates PodSecurity'
+}
+workload() {
+  k rollout status deploy/web --timeout=150s
+  k wait --for=condition=Ready pod/guest pod/approved --timeout=150s
+  local uid
+  uid=$(k exec deploy/web -- id -u)
+  [[ "$uid" == 10001 ]] || fail "Unexpected UID $uid"
+  k exec deploy/web -- sh -c 'test ! -e /var/run/secrets/kubernetes.io/serviceaccount/token'
+  pass 'web UID 10001 and no standard API token mount'
+}
+fetch() {
+  local pod=$1 address=$2 result
+  result=$(k exec "$pod" -- wget -T 4 -qO- "http://$address:8080/") || fail "Cannot reach $address from $pod"
+  [[ "$result" == KSEC_OK ]] || fail "Unexpected response from $pod"
+  pass "$pod to $address returned KSEC_OK"
+}
+network() {
+  local ip out
+  ip=$(k get svc web -o jsonpath='{.spec.clusterIP}')
+  [[ "$ip" =~ ^[0-9.]+$ ]] || fail 'This exercise expects IPv4 ClusterIP'
+  if [[ "$1" == before ]]; then
+    fetch approved "$ip"; fetch guest "$ip"; return
+  fi
+  for rule in isolate-all allow-coredns clients-to-web web-from-approved; do k get networkpolicy "$rule" >/dev/null; done
+  fetch approved "$ip"
+  fetch approved web.ksec-demo.svc.cluster.local
+  k exec guest -- test -x /bin/sh
+  if out=$(k exec guest -- wget -T 4 -O- "http://$ip:8080/" 2>&1); then
+    fail 'Guest reached the Service. Check policy enforcement.'
+  fi
+  grep -Eiq 'wget:.*(timed out|timeout)' <<<"$out" || fail "Guest result inconclusive. Inspect manually. $out"
+  fetch approved "$ip"
+  pass 'guest timed out while approved remained healthy against the same IP'
+}
+secret() {
+  k wait --for=condition=Ready pod/mounted-demo --timeout=100s
+  k exec mounted-demo -- sh -c 'test -s /run/demo/sample && test ! -e /var/run/secrets/kubernetes.io/serviceaccount/token'
+  pass 'sample mounted, standard token absent, contents not printed'
+}
+policy() {
+  k create --dry-run=server -f tests/valid-owner.yaml >/dev/null
+  pass 'valid owner accepted'
+  denied tests/missing-owner.yaml KSEC_OWNER_REQUIRED
+}
+case "${1:-all}" in
+ access) access ;;
+ workload) workload ;;
+ before) network before ;;
+ network) network after ;;
+ secret) secret ;;
+ policy) policy ;;
+ all) access; workload; network after; secret; policy ;;
+ *) echo 'usage: ./bin/check [access|workload|before|network|secret|policy|all]' >&2; exit 2 ;;
+esac
