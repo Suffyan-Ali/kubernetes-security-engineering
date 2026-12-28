@@ -1,0 +1,2 @@
+{"timestamp":"2026-01-01T00:00:00Z","namespace":"ks-runtime","rule":"Unexpected interactive shell (synthetic)","priority":"WARNING","process":"sh","test":true}
+{"timestamp":"2026-01-01T00:01:00Z","namespace":"ks-runtime","rule":"Unexpected privileged behavior (synthetic)","priority":"CRITICAL","process":"synthetic","test":true}

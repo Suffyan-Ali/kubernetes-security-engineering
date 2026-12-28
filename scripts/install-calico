@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[[ "${1:-}" = --reviewed ]] || { echo "Review manifests first; pass --reviewed"; exit 2; }
+k="$ROOT/scripts/k"
+(cd "$ROOT/.private/calico"; sha256sum -c "$ROOT/cluster/source-checksums.sha256")
+"$k" create -f "$ROOT/.private/calico/v3_projectcalico_org.yaml"
+"$k" create -f "$ROOT/.private/calico/tigera-operator.yaml"
+"$k" wait --for=condition=Established crd/installations.operator.tigera.io --timeout=120s
+"$k" -n tigera-operator rollout status deployment/tigera-operator --timeout=180s
+"$k" create -f "$ROOT/cluster/calico-installation.yaml"
+"$k" wait --for=condition=Ready nodes --all --timeout=600s
+"$k" -n calico-system wait --for=create daemonset/calico-node --timeout=300s
+"$k" -n calico-system rollout status daemonset/calico-node --timeout=300s
+"$k" -n kube-system rollout status deployment/coredns --timeout=180s
+"$k" get pods -A
+echo "Nodes, Calico DaemonSet and CoreDNS are ready. NetworkPolicy behavior still needs the module 10 connection tests."

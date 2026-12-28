@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: owner-valid-test
+  namespace: ksec-demo
+  labels: {owner: training}
+data: {mode: practice}

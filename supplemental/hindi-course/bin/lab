@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Dedicated local Minikube only. No write to the default kubectl context.
+set -euo pipefail
+umask 077
+profile=ksec-lab
+state="$HOME/.local/state/ubuntu-ksec-course"
+export KUBECONFIG="$state/config"
+unset MINIKUBE_HOME MINIKUBE_PROFILE
+die() { printf '%s\n' "$*" >&2; exit 1; }
+if (( EUID == 0 )); then die 'Use your ordinary user. Do not run this lab with sudo.'; fi
+cmd=${1:-help}
+if (($#)); then shift; fi
+doctor() {
+  for tool in docker minikube python3; do command -v "$tool" >/dev/null || die "Missing $tool. See lesson 01."; done
+  local endpoint
+  [[ -z "${DOCKER_CONTEXT:-}" || -z "${DOCKER_HOST:-}" ]] || die "Select a single local Docker endpoint before running." 
+  endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+  [[ "$endpoint" == unix://* ]] || die 'Choose a local Ubuntu Docker Engine (Unix socket) first.'
+  docker info --format 'Docker {{.ServerVersion}} | CPUs {{.NCPU}} | memory bytes {{.MemTotal}}'
+  minikube version
+  df -h "$HOME"
+}
+owned() {
+  [[ ! -L "$state" && ! -L "$state/owner" ]] || die "Refusing symlinked lab state."
+  [[ -f "$state/owner" && ! -L "$KUBECONFIG" && "$(cat "$state/owner")" == "$profile" ]] || die 'Lab not initialized. Use ./bin/lab start.'
+}
+k() {
+  owned
+  [[ -s "$KUBECONFIG" ]] || die 'Missing private lab config. Run ./bin/lab start again.'
+  for arg in "$@"; do
+    case "$arg" in --kubeconfig*|--context*|--cluster*|--server*|-s*|--user*|--token*|--certificate-authority*|--client-certificate*|--client-key*|--tls-server-name*|--insecure-skip-tls-verify*) die "Cluster override not accepted.";; esac
+  done
+  minikube -p "$profile" kubectl -- --kubeconfig="$KUBECONFIG" --context="$profile" "$@"
+}
+case "$cmd" in
+ doctor) doctor ;;
+ start)
+  doctor
+  [[ ! -L "$state" && ! -L "$state/owner" ]] || die "Refusing symlinked lab state."
+  if [[ ! -f "$state/owner" ]]; then
+    [[ ! -e "$HOME/.minikube/profiles/$profile" && ! -e "$KUBECONFIG" ]] || die 'Name or config already in use. Do not reuse an existing profile.'
+    if docker container inspect "$profile" >/dev/null 2>&1; then die 'Container name already exists. Stop here.'; fi
+    mkdir -p "$state"
+    chmod 700 "$state"
+    printf '%s\n' "$profile" > "$state/owner"
+  fi
+  owned
+  minikube start -p "$profile" --driver=docker --cni=calico --cpus=2 --memory=4096
+  chmod 600 "$KUBECONFIG"
+  k wait --for=condition=Ready nodes --all --timeout=180s
+  k get nodes -o wide
+  k -n kube-system get pods -l k8s-app=kube-dns
+  k get ds -A
+  ;;
+ k) k "$@" ;;
+ status) owned; minikube status -p "$profile" ;;
+ stop) owned; minikube stop -p "$profile" ;;
+ delete)
+  owned
+  [[ "${1:-}" == "delete-ksec-lab" ]] || die 'Destructive for this lab only. Read the cleanup section first.'
+  minikube delete -p "$profile"
+  rm -f -- "$state/owner" "$KUBECONFIG"
+  ;;
+ *) echo 'Use ./bin/lab doctor | start | status | k <kubectl arguments> | stop. Read lesson 12 before cleanup.' ;;
+esac

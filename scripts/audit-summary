@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+NS="${1:?Provide a ks-* lab namespace}"
+[[ "$NS" =~ ^ks-[a-z0-9-]+$ ]] || { echo "Only ks-* namespaces allowed"; exit 2; }
+docker exec ks-lab-control-plane cat /var/log/kubernetes/audit/audit.log |
+  jq -c --arg namespace "$NS" 'select(.objectRef.namespace == $namespace and (.stage == "ResponseComplete" or .stage == "ResponseStarted")) | {timestamp: .stageTimestamp, user: .user.username, impersonated: .impersonatedUser.username, verb, resource: .objectRef.resource, namespace: .objectRef.namespace, name: .objectRef.name, code: .responseStatus.code}'

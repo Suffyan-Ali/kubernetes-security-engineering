@@ -1,0 +1,14 @@
+/.private/
+/reports/
+/notes/local*
+*.key
+*.pem
+*.crt
+*.p12
+*.kubeconfig
+.kube/
+.env*
+*secret-value*
+*.db
+__pycache__/
+*.log

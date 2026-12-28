@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Downloads only kubectl. Verify kind separately against upstream release assets.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/cluster/versions.env"
+case "$(uname -m)" in x86_64) arch=amd64;; aarch64|arm64) arch=arm64;; *) echo "unsupported architecture"; exit 2;; esac
+t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+base="https://dl.k8s.io/release/$K8S_VERSION/bin/linux/$arch"
+curl --fail --location --proto '=https' --tlsv1.2 "$base/kubectl" -o "$t/kubectl"
+curl --fail --location --proto '=https' --tlsv1.2 "$base/kubectl.sha256" -o "$t/kubectl.sha256"
+(cd "$t"; printf '%s  kubectl\n' "$(cat kubectl.sha256)" | sha256sum -c -)
+if [[ "$arch" == amd64 && "$K8S_VERSION" == v1.36.4 ]]; then
+  expected="$(awk '$2 == "kubectl-v1.36.4-linux-amd64" {print $1}' "$ROOT/cluster/client-checksums.sha256")"
+  [[ -n "$expected" ]]
+  (cd "$t"; printf '%s  kubectl\n' "$expected" | sha256sum -c -)
+fi
+mkdir -p "$HOME/.local/bin"
+install -m 0755 "$t/kubectl" "$HOME/.local/bin/kubectl"
+echo 'Add ~/.local/bin to PATH and run kubectl version --client.'

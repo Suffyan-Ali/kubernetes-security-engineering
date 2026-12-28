@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+k="$ROOT/scripts/k"
+NS="${1:-ks-network}"
+[[ "$NS" == ks-network || "$NS" == ks-capstone ]] || { echo "Invalid lab namespace" >&2; exit 2; }
+ip=$("$k" -n "$NS" get svc web -o jsonpath='{.spec.clusterIP}')
+[[ -n "$ip" && "$ip" != None ]]
+"$k" -n "$NS" wait --for=condition=Ready pods --all --timeout=90s
+"$k" -n "$NS" exec unapproved -- sh -c 'command -v wget >/dev/null'
+"$k" -n "$NS" exec approved -- nslookup web >/dev/null
+"$k" -n "$NS" exec unapproved -- nslookup web >/dev/null
+output=$("$k" -n "$NS" exec approved -- wget -qO- -T 4 "http://$ip:8080")
+[[ "$output" == "security-lab-ok" ]] || { echo "FAIL: approved request"; exit 1; }
+echo "PASS: approved request and DNS"
+# Keep the service healthy, distinguish a network timeout from syntax/exec errors.
+set +e
+err=$("$k" -n "$NS" exec unapproved -- wget -O- -T 4 "http://$ip:8080" 2>&1)
+rc=$?
+set -e
+if [[ $rc -eq 0 ]]; then echo "FAIL: unapproved traffic succeeded"; exit 1; fi
+if ! grep -Eiq 'wget:.*(timed? out|timeout)' <<< "$err"; then
+  echo "INCONCLUSIVE: not a confirmed client-side timeout: $err"; exit 1
+fi
+output=$("$k" -n "$NS" exec approved -- wget -qO- -T 4 "http://$ip:8080")
+[[ "$output" == security-lab-ok ]]
+echo "PASS: unapproved HTTP timed out while its DNS and the approved HTTP path remained healthy"

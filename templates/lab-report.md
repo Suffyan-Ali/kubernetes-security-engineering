@@ -1,0 +1,15 @@
+# Lab report: [module]
+- Date / operator / cluster context:
+- Versions and prerequisite checks:
+- Objective and security property:
+- Asset, threat, trust boundary:
+- Files changed / commit hash:
+- Baseline observation (before):
+- Control implemented:
+- Positive test / expected / actual:
+- Negative test / expected / actual:
+- Evidence paths (redacted):
+- Troubleshooting and root cause:
+- Residual risk and production differences:
+- Cleanup and rollback:
+- What I can explain in an interview:

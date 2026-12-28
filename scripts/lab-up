@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/cluster/versions.env"
+for c in docker kind kubectl openssl python3 curl; do command -v "$c" >/dev/null || { echo "Missing $c" >&2; exit 2; }; done
+docker info >/dev/null
+kind version | grep -qF "$KIND_VERSION" || { echo "Expected kind $KIND_VERSION; see cluster/versions.env"; exit 2; }
+clusters="$(kind get clusters)"
+if grep -qx ks-lab <<< "$clusters"; then echo "ks-lab already exists. Do not regenerate its encryption key."; exit 2; fi
+[[ ! -L "$ROOT/.private" ]] || { echo "Refusing a symlinked private directory." >&2; exit 2; }
+mkdir -p "$ROOT/.private"
+chmod 700 "$ROOT/.private"
+[[ ! -e "$ROOT/.private/encryption.yaml" && ! -e "$ROOT/.private/kubeconfig" && ! -e "$ROOT/.private/kind.yaml" ]] || { echo "Previous private files exist. Archive them before creating a fresh cluster."; exit 2; }
+python3 - "$ROOT" <<'PY'
+import base64, secrets, pathlib, sys, json
+r=pathlib.Path(sys.argv[1]); p=r/'.private'
+key=base64.b64encode(secrets.token_bytes(32)).decode()
+with (p/'encryption.yaml').open('x') as output:
+ output.write('''apiVersion: apiserver.config.k8s.io/v1
+kind: EncryptionConfiguration
+resources:
+- resources: [secrets]
+  providers:
+  - aescbc:
+      keys:
+      - name: lab-key-1
+        secret: '''+key+'\n  - identity: {}\n')
+t=(r/'cluster/kind-config.yaml.template').read_text()
+t=t.replace('__AUDIT_POLICY__',json.dumps(str(r/'cluster/audit-policy.yaml'))).replace('__ENCRYPTION_CONFIG__',json.dumps(str(p/'encryption.yaml')))
+with (p/'kind.yaml').open('x') as output:
+ output.write(t)
+PY
+kind create cluster --name ks-lab --image "$NODE_IMAGE" --config "$ROOT/.private/kind.yaml" --kubeconfig "$ROOT/.private/kubeconfig"
+chmod 600 "$ROOT/.private/kubeconfig" "$ROOT/.private/encryption.yaml"
+echo "API is created. Nodes may be NotReady until Calico is installed. Next: scripts/fetch-calico."

@@ -1,0 +1,119 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ks-incident
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.36
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.36
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.36
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: ks-incident
+  labels:
+    app: web
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+  - name: app
+    image: busybox:1.37.0
+    imagePullPolicy: IfNotPresent
+    command:
+    - sh
+    - -c
+    - mkdir -p /www && printf "security-lab-ok\n" > /www/index.html && httpd -f -p
+      8080 -h /www
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+        - ALL
+    resources:
+      requests:
+        cpu: 25m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+    ports:
+    - containerPort: 8080
+      name: http
+    volumeMounts:
+    - name: web
+      mountPath: /www
+    readinessProbe:
+      httpGet:
+        path: /
+        port: 8080
+      periodSeconds: 3
+  volumes:
+  - name: web
+    emptyDir:
+      sizeLimit: 8Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: ks-incident
+spec:
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  namespace: ks-incident
+  labels:
+    app: client
+    access: approved
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+  - name: app
+    image: busybox:1.37.0
+    imagePullPolicy: IfNotPresent
+    command:
+    - sh
+    - -c
+    - sleep 3600
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+        - ALL
+    resources:
+      requests:
+        cpu: 25m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi

@@ -1,0 +1,4 @@
+# REVIEW ONLY - do not build. Mutable base and root default are policy defects.
+FROM busybox:latest
+COPY . /app
+CMD ["sh"]

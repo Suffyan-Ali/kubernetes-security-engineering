@@ -1,0 +1,9 @@
+# Optional; verify chart schema and selector on installed version.
+customRules:
+  ks_lab_rules.yaml: |-
+    - rule: Lab busybox execution
+      desc: Safe lab-only runtime validation
+      condition: spawned_process and container and k8s.ns.name = ks-runtime and proc.name = busybox
+      output: "Lab busybox process (namespace=%k8s.ns.name process=%proc.name cmd=%proc.cmdline)"
+      priority: NOTICE
+      tags: [lab]

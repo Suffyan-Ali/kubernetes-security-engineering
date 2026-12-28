@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+k="$ROOT/scripts/k"
+"$k" version
+"$k" get --raw='/readyz'
+"$k" get nodes -o wide
+"$k" get pods -A
+"$k" get ns --show-labels

@@ -1,0 +1,4 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: owner-missing-test, namespace: ksec-demo}
+data: {mode: practice}

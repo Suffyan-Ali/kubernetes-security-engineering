@@ -1,0 +1,314 @@
+*Kubernetes Security Interview | Part 1 of 5*
+*Security Fundamentals (1–20)*
+
+*1. What does zero trust mean in Kubernetes?*
+A Pod gets no automatic trust just because it runs inside the cluster. I verify who is calling, check what they can do and allow only the connections they need.
+
+*2. Why are misconfigurations such a common security risk?*
+One wrong setting can expose a service or give an application too much access. For example, a copied role binding could give a monitoring tool permission to read every Secret.
+
+*3. How do cluster-scoped and namespace-scoped controls differ?*
+A Role defines permissions in one namespace. A ClusterRole defines reusable permissions. A RoleBinding can grant a ClusterRole's namespaced permissions in one namespace. A ClusterRoleBinding grants them across the cluster.
+
+*4. Why does Kubernetes use RBAC?*
+Role-Based Access Control defines who can perform which actions on which resources. For example, I can let support staff read Pod logs without letting them delete Pods. I use kubectl auth can-i to test the permissions.
+
+*5. Why is the API server a high-value target?*
+The API server handles requests to read and change cluster resources. I limit who can reach it, require strong authentication, grant narrow permissions and audit sensitive actions.
+
+*6. What are common node security mistakes?*
+Common mistakes include outdated kernels, exposed SSH or kubelet ports, and unnecessary access to host files. I patch or replace nodes regularly and restrict administrative access.
+
+*7. Why is network microsegmentation important?*
+It limits how far a compromise can spread. For example, I allow the frontend to call the application API and allow only the API to reach the database. The network plugin must enforce NetworkPolicy.
+
+*8. How do Baseline and Restricted Pod Security Standards differ?*
+Baseline blocks privileged containers, host namespaces and hostPath volumes, but still allows root. Restricted also requires non-root execution. On Linux, it requires a seccomp profile and dropping all capabilities, with only NET_BIND_SERVICE allowed back.
+
+*9. Why are privileged containers dangerous?*
+They have broad access to host devices and bypass several kernel protections. If an app needs one special permission, I check whether a single Linux capability can meet that need.
+
+*10. What is workload identity?*
+It gives an application its own identity. For example, a Pod can use its Kubernetes ServiceAccount to obtain short-lived cloud credentials for reading one storage bucket, without storing permanent keys.
+
+*11. How does Kubernetes authenticate users and workloads?*
+The API server can verify a client certificate, an OpenID Connect token or a ServiceAccount token. Authentication identifies the caller. Authorization then decides whether the requested action is allowed.
+
+*12. Why does etcd need strong protection?*
+etcd stores cluster state, including Secrets. Direct access can bypass API server checks. I restrict network access, require mutual TLS, enable encryption at rest for sensitive data and protect backups.
+
+*13. Are Kubernetes Secrets encrypted by default?*
+By default, upstream Kubernetes stores Secrets unencrypted in etcd. Base64 is easy to decode. I verify encryption at rest and restrict who can read Secrets or create Pods that can mount them.
+
+*14. How do you secure container storage?*
+I use encrypted volumes, restrict mount access and make mounts read-only where possible. I also limit the storage driver's cloud permissions and apply the same protections to snapshots and backups.
+
+*15. What can an exposed kubelet put at risk?*
+The kubelet manages Pods on a node. With enough access to its API, someone could read container logs or run commands in containers. I treat access to this API as sensitive.
+
+*16. How do you restrict kubelet access?*
+I limit network access to trusted systems, disable anonymous access and the read-only port, require TLS and enable Webhook authorization. I also tightly restrict the nodes/proxy permission.
+
+*17. What is the risk of exposing a NodePort?*
+A NodePort can make a Service reachable through node IP addresses. If the firewall allows direct access, clients may bypass authentication or rate limits configured only at the Ingress.
+
+*18. How does a service mesh improve security?*
+A mesh can use mutual TLS so both services verify each other's identity and encrypt traffic. I can also set an authorization rule allowing only the checkout service to call the payment service.
+
+*19. What are the risks of east-west traffic?*
+East-west traffic flows between workloads inside the cluster. If it is unrestricted, one compromised Pod may reach unrelated services. I restrict those paths and monitor unexpected connections.
+
+*20. What is egress control?*
+Egress control limits where a Pod can send traffic. For example, a reporting Pod may need DNS and a database connection, while all other outbound connections should be blocked.
+
+*Kubernetes Security Interview | Part 2 of 5*
+*Runtime Security and Threat Detection (21–40)*
+
+*21. What is system call monitoring?*
+A system call is a request from a program to the operating system kernel. Monitoring these calls can reveal unusual actions, such as a web server starting a shell or changing a protected file.
+
+*22. How does Falco detect suspicious behavior?*
+Falco compares runtime events, such as Linux system calls, with rules. A rule can alert when a shell starts in a production container and identify the affected Pod for investigation.
+
+*23. What is anomaly-based detection?*
+It compares current activity with what is normal for that workload. A sudden rise in outbound traffic might be normal for a backup job but unusual for a login service.
+
+*24. Why do attackers use reverse shells?*
+A reverse shell uses an outbound connection from a compromised workload to provide remote command access. Inbound firewall rules alone can miss it, so I also restrict egress and monitor unexpected shells.
+
+*25. How do you reduce the risk of a container escape?*
+I avoid privileged mode and host mounts, run as non-root, drop unnecessary capabilities and use seccomp with AppArmor or SELinux where supported. I also keep the kernel and container runtime patched.
+
+*26. What is a noisy container, and why is it risky?*
+It consumes enough CPU, memory, disk or network capacity to affect other workloads. I compare usage with traffic and recent releases before deciding whether it is a bug, normal demand or abuse.
+
+*27. How would you detect unauthorized crypto-mining?*
+I look for sustained CPU or GPU use that does not match the workload. I then check running processes, image history and network destinations. High usage alone is weak evidence, especially on an AI cluster.
+
+*28. What is a rogue sidecar?*
+It is an unauthorized container running alongside the main application in a Pod. I compare the live Pod with the approved template and expected injections, then check which shared volumes the sidecar can access.
+
+*29. How would you quarantine a suspected Pod?*
+I isolate the Pod using tested network controls, verify that traffic has stopped and preserve evidence before removal. I check for replacement Pods. A new deny-all NetworkPolicy alone cannot override an existing allow rule.
+
+*30. What is runtime drift?*
+Runtime drift is a change inside a running container, such as an unexpected executable appearing after startup. A GitOps check can miss it because the Kubernetes manifest may still match Git.
+
+*31. What makes hostPath volumes risky?*
+A hostPath mount exposes a file or directory from the node to a Pod. Even a read-only mount can reveal sensitive data. A writable mount may also let the container change host files.
+
+*32. How would you detect a compromised container registry?*
+I compare image digests with trusted build records, verify signatures and review registry logs for unusual pushes, tag changes and permission changes. An unexplained mismatch needs investigation.
+
+*33. What are runtime integrity checks?*
+They check whether a running workload still matches what was approved. I verify the image digest and monitor critical files and processes for changes that happened after startup.
+
+*34. Is it difficult to tamper with Kubernetes logs?*
+It depends on where the logs are stored. Someone who controls a node may change local logs. I forward them to separate storage with restricted deletion and retention locks, and alert if a node stops sending events.
+
+*35. What is ephemeral logging?*
+Logs kept only in a container or on a node can disappear after rotation, Pod removal or node failure. I collect them centrally so the incident history survives the workload.
+
+*36. How does runtime profiling help security?*
+It shows which processes, files, system calls and network connections an application normally uses. I use that information to tune alerts and test tighter security rules before enforcing them.
+
+*37. Why do init containers need security reviews?*
+Regular init containers finish before the app starts, so a later process check may miss them. They can write files the app will use. I review their images, permissions, mounts and logs.
+
+*38. What is the main challenge in runtime isolation?*
+The challenge is limiting access while keeping the app functional. For example, I can make the root filesystem read-only and give the app a separate writable volume for temporary files.
+
+*39. Why is seccomp important?*
+Seccomp limits the Linux system calls a container can make. I start with the RuntimeDefault profile and test the workload before applying a tighter custom profile.
+
+*40. How does SELinux improve Kubernetes security?*
+SELinux uses labels and kernel rules to control which files and resources a process can access. On an enforcing host, it can block access even when ordinary file permissions would allow it.
+
+*Kubernetes Security Interview | Part 3 of 5*
+*Policy Enforcement and Governance (41–60)*
+
+*41. Why might a team choose Kyverno over Gatekeeper?*
+Kyverno offers Kubernetes-style YAML policies for tasks such as validation and image verification. Teams already using Open Policy Agent and Rego may find Gatekeeper a better fit. I would compare both against the same rules.
+
+*42. What is policy as code?*
+It means writing rules in version-controlled files so teams can review, test and enforce them automatically. For example, the same rule can catch privileged Pods in a pull request and block them at admission.
+
+*43. How do admission controllers work?*
+After authentication and authorization, the API server runs applicable admission checks before saving a change. Mutating controllers run before validating controllers. Ordinary read requests skip admission.
+
+*44. What is the difference between mutation and validation?*
+Mutation changes a request, such as adding a default label. Validation checks the result and can reject it, for example when the owner label is missing or invalid.
+
+*45. What is cluster-wide governance?*
+It means applying common rules across the cluster and managing exceptions centrally. For example, application namespaces can share one Pod security baseline, with reviewed exceptions for system components.
+
+*46. What happens when security policies conflict?*
+The rules depend on the control. RBAC grants add up, and standard NetworkPolicies combine allowed traffic in each direction. A single enforcing admission check can reject a request even if other checks pass.
+
+*47. How do you monitor policy violations?*
+I collect admission denials, audit events and reports on existing resources. I group findings by rule, namespace and owner, then track which violations keep returning after a fix.
+
+*48. How do you enforce image provenance?*
+At admission, I verify that the exact image digest has a trusted signature and signed build evidence. I check that the approved repository and build pipeline produced it before allowing deployment.
+
+*49. What is the risk of an open namespace?*
+A namespace alone does not isolate a team. Broad permissions can expose Secrets, unrestricted traffic can reach other services and missing resource limits can let one workload affect others.
+
+*50. How do PSS, PSA and PSP differ?*
+Pod Security Standards define Privileged, Baseline and Restricted. Pod Security Admission applies those profiles in enforce, audit or warn mode. Kubernetes removed the older PodSecurityPolicy feature in version 1.25.
+
+*51. How do you make labels mandatory?*
+I use a ValidatingAdmissionPolicy with a binding set to Deny, or a policy engine, to check creates and updates. For example, I can reject a Deployment with a missing owner label or an invalid environment label.
+
+*52. What is a Gatekeeper ConstraintTemplate?*
+It defines reusable policy logic and the parameters a rule accepts. A Constraint applies that logic to selected resources. For example, one template can require different labels in different namespaces.
+
+*53. How do you reduce the risk of policy bypass?*
+I restrict who can edit policies, exemptions, namespace labels and webhooks. I test denied requests, review what happens if a webhook fails and audit changes to enforcement settings.
+
+*54. What is multi-tenant policy enforcement?*
+It gives each team only the access and capacity it needs. I combine separate namespaces, RBAC, network rules, Pod security controls and quotas. I consider separate clusters for tenants that require stronger isolation.
+
+*55. Why is GitOps useful for governance?*
+Git records who proposed and approved a change. A GitOps controller compares the cluster with that approved state and can report or correct differences, depending on its configuration.
+
+*56. How should a policy exception work?*
+The request should name the workload, business reason, risk, owner, temporary safeguards and expiry date. An authorized reviewer approves it, and the team verifies that the exception is removed on time.
+
+*57. How do you enforce encryption policies?*
+I configure encryption at rest for Secrets through the API server or managed service and verify that older records are encrypted too. For volumes, I allow approved storage classes and verify encryption on the actual disks.
+
+*58. How do you detect policy drift?*
+I compare active policies, bindings and exclusions with the approved versions in Git. I also test a request that should fail, because a policy can exist without being enforced.
+
+*59. Why is policy versioning important?*
+Versioning shows when a rule changed and who approved it. If a new rule blocks valid deployments, I can identify the change and restore a reviewed working version.
+
+*60. How do you allow only approved image registries?*
+I check the exact registry host and repository path at admission. I cover app containers, init containers and ephemeral containers, including updates that add a debugging container. I reject image names that omit the registry.
+
+*Kubernetes Security Interview | Part 4 of 5*
+*Supply Chain Security (61–80)*
+
+*61. What is an SBOM, and why does it matter?*
+A Software Bill of Materials lists the components and versions found in a software release. When a library vulnerability is announced, I can use the SBOM to find which images may need a rebuild.
+
+*62. What is dependency poisoning?*
+It happens when a build pulls in a compromised package or a malicious lookalike. I use approved sources, review dependency changes and lock expected versions and checksums.
+
+*63. How do you verify that a build pipeline is trustworthy?*
+I trace a released image back to a reviewed commit, check which runner built it and verify the signed build record against the image digest. A digest identifies the exact image content. I also check who can change the pipeline.
+
+*64. Why should build systems be isolated?*
+Build jobs execute code that may be untrusted. I use separate, clean runners for sensitive releases so a pull request cannot change a later production build or read its credentials.
+
+*65. What is image tampering?*
+It is an unauthorized change to an image or its release reference. For example, someone could move an approved tag to a different image. I verify the image digest against a trusted release record.
+
+*66. How do you detect outdated base images?*
+I compare the base image in the build record with supported releases and current approved digests. I rescan deployed images as new vulnerabilities appear and rebuild affected versions.
+
+*67. What is registry governance?*
+It defines who can publish, pull, replace and delete images. For production, I restrict publishing to approved pipelines, protect release tags, retain audit logs and scan images regularly.
+
+*68. Why restrict untrusted public images?*
+An unfamiliar image may contain unwanted software or outdated packages. I check the publisher, source and maintenance history, scan the image and approve a specific digest before use.
+
+*69. What is SLSA, and why does it matter?*
+SLSA stands for Supply-chain Levels for Software Artifacts. It describes levels of protection for source code and builds. I use its build guidance to check where an image came from and how the build was protected.
+
+*70. Why is image signing alone insufficient?*
+A trusted pipeline can sign an image that contains a vulnerable library. I verify the signature and signer, check the build history and scan the contents before release.
+
+*71. How do you audit an image's provenance?*
+I start with the deployed digest and trace it through registry records to signed build evidence, the builder and the source commit. I check that each link matches the approved release.
+
+*72. What is CI/CD artifact integrity?*
+It means the artifact deployed is the exact artifact the team built, tested and approved. I build once, promote the same digest across environments and verify it before deployment.
+
+*73. Why do attackers target CI/CD runners?*
+Runners execute build steps and may have access to source code, publishing credentials or deployment permissions. I use short-lived credentials, isolated runners and separate permissions for build and release jobs.
+
+*74. How do you secure Helm charts?*
+I check the chart source and dependencies and verify signed charts with helm verify. I use helm template with production values to inspect the resulting manifests for risky permissions, mounts and images.
+
+*75. What is YAML supply chain manipulation?*
+It is an unauthorized change to deployment files or templates. For example, a small edit can give a Pod a more powerful ServiceAccount. I review rendered changes and enforce policies at admission.
+
+*76. Why is dependency scanning important?*
+It finds known vulnerabilities in direct dependencies and in the packages they pull in. I scan during builds and again after release because a new vulnerability can affect an image already running.
+
+*77. What is a build-time root of trust?*
+It is the starting point I trust when checking a build, such as a protected signing key or a trusted identity provider and an approved builder identity. I use it to verify signed evidence for the artifact.
+
+*78. How do you secure Git repositories?*
+I require multi-factor authentication, restrict write access and protect release branches. I require reviews for pipeline and policy changes, scan for exposed credentials and revoke any leaked keys.
+
+*79. Can a malicious CRD put a cluster at risk?*
+A CustomResourceDefinition adds an API type. The controller that acts on those objects may have powerful permissions. I review who can submit objects, how inputs are validated and what the controller and any webhooks can do.
+
+*80. Why are Infrastructure as Code mistakes risky?*
+One unsafe template can reproduce the same weakness across many environments. For example, a shared Terraform module could expose several clusters. I review the planned changes and fix the source module.
+
+*Kubernetes Security Interview | Part 5 of 5*
+*Compliance and Automation (81–100)*
+
+*81. Why is the CIS Kubernetes Benchmark useful?*
+The Center for Internet Security publishes practical checks for hardening Kubernetes. I choose the benchmark that matches the cluster version and platform, then use it to identify and track configuration gaps.
+
+*82. What is continuous compliance?*
+It means checking controls regularly and as systems change. For example, if someone grants excessive permissions after an audit, an automated check can flag the change for review.
+
+*83. How do you automate CIS checks?*
+I schedule kube-bench with the right benchmark for the environment, track failed checks and assign owners. I review manual checks separately and identify which controls belong to the managed service provider.
+
+*84. How does compliance differ from security?*
+Compliance shows that defined requirements are met. Security focuses on reducing real risks. A cluster can pass a configuration review and still run an application with a serious vulnerability.
+
+*85. What is evidence collection in Kubernetes?*
+It means keeping records that show a control worked. For example, a reviewed policy change, its deployment record and an audit event showing a rejected Pod together demonstrate enforcement.
+
+*86. How do you prove that workloads run as non-root?*
+I check that runAsNonRoot is enforced and review admission results. I also verify the effective user IDs of the actual processes in running Linux containers. A nonzero value shows the process is running as non-root at that moment.
+
+*87. What is automated remediation?*
+It is an automatic response that corrects a known problem. For example, a controller can restore a missing required label from an approved source. I test the fix, verify the outcome and keep a rollback plan.
+
+*88. How do you centralize compliance across clusters?*
+I collect scan results, admission reports and audit evidence in one protected system. Each finding includes the cluster, namespace, control, owner and status so the right team can act on it.
+
+*89. What is a cluster security posture score?*
+It summarizes results from a set of security checks. I use it to follow trends, then look at individual high-risk failures. A high score can hide one serious issue, such as an exposed API server.
+
+*90. Why should policies be consistent across a fleet?*
+A workload should meet the same core requirements wherever it runs. I distribute a shared baseline, document approved differences and test policy changes on a few clusters before wider rollout.
+
+*91. How do you prepare for a SOC 2 audit?*
+I agree on the system scope and applicable Trust Services Criteria, then map each control to an owner and evidence. For a Type 2 report, I collect records showing the controls operated throughout the review period.
+
+*92. What is drift remediation?*
+It means restoring an approved configuration after an unexpected change. If someone widens access manually, I investigate the reason, restore the approved permissions and verify the result.
+
+*93. How do you detect unauthorized API calls?*
+I collect API audit events and check the identity, action, target and response. I alert on repeated access denials and unusual successful actions, such as a service account reading Secrets for the first time.
+
+*94. Why are Kubernetes audit logs critical?*
+They help establish who requested what, when and with what result. For example, I can trace a change in access to a RoleBinding update. The records need separate protection against tampering.
+
+*95. How do you store audit evidence securely?*
+I send records to separate encrypted storage, restrict access and use retention locks where required. I avoid logging Secret contents and periodically test whether the team can retrieve the evidence.
+
+*96. How does PCI DSS apply to Kubernetes?*
+I identify systems that handle payment card data or can affect its security. I map the applicable requirements for access, encryption, logging, patching and testing to those systems. If segmentation reduces scope, I verify that it works.
+
+*97. How do you enforce data residency?*
+I restrict where workloads run and where data is stored or copied. I verify the locations of volumes, databases, logs, snapshots, backups and disaster recovery replicas. Node placement alone covers only part of the data path.
+
+*98. What is compliance tagging?*
+It means using labels or annotations to record information such as the owner and data classification. Policies and reports can then identify in-scope workloads. I restrict who can change labels that affect enforcement.
+
+*99. How do you protect privacy in a multi-tenant cluster?*
+I separate tenant permissions, network access, storage and logs. I test that one tenant cannot read another tenant's data and use stronger isolation, such as separate clusters, when the risk requires it.
+
+*100. How does compliance automation reduce risk?*
+It shortens the time between a risky change and its detection. I also check that fixes worked and that every cluster is reporting, so a failed scanner cannot silently leave a gap.

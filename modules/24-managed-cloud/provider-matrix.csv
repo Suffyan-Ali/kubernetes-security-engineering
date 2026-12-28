@@ -1,0 +1,7 @@
+control,kind lab,AWS EKS,GKE,AKS,verified evidence
+Human auth,local cert,access entries IAM,RBAC and IAM,Entra ID and RBAC,
+Workload identity,service account,EKS Pod Identity or IRSA,Workload Identity Federation,Azure Workload Identity,
+Private API,loopback,private endpoint,private cluster/private endpoint,private API,
+Secrets key,local AES key,KMS control according to service,Cloud KMS options,Key Vault/KMS options,
+Audit,local metadata policy,control-plane logs and CloudTrail,Cloud Audit Logs,Azure monitor logs,
+Image integrity,lab tags,ECR plus verification,Artifact Registry/Binary Authorization,ACR plus policy,

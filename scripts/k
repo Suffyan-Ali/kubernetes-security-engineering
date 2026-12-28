@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# This convenience guard targets the disposable lab. It is not a security boundary
+# against a user who can edit the kubeconfig or invoke kubectl directly.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG="$ROOT/.private/kubeconfig"
+[[ -f "$CONFIG" && -s "$CONFIG" && ! -L "$CONFIG" ]] || { echo "Lab kubeconfig absent or a symbolic link. Run scripts/lab-up." >&2; exit 2; }
+expect_namespace=false
+config_subcommand=false
+command_seen=false
+expect_global_value=false
+for arg in "$@"; do
+  if $expect_global_value; then
+    expect_global_value=false
+    continue
+  fi
+  if $expect_namespace; then
+    [[ "$arg" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ && ${#arg} -le 63 ]] || { echo "Refusing empty or invalid namespace." >&2; exit 2; }
+    expect_namespace=false
+    continue
+  fi
+  if $config_subcommand; then
+    case "$arg" in view|current-context|get-contexts|get-clusters|get-users) config_subcommand=false;;
+      *) echo "Only direct read-only kubeconfig inspection is allowed by this wrapper." >&2; exit 2;;
+    esac
+  fi
+  # Arguments after -- belong to the remote command in kubectl exec, not kubectl.
+  [[ "$arg" != -- ]] || break
+  case "$arg" in
+    --kubeconfig*|--context*|--server*|--cluster*|--user*|--token*|--insecure-skip-tls-verify*|--certificate-authority*|--client-certificate*|--client-key*|--tls-server-name*|--password*|-s*)
+      echo "Refusing connection or credential override." >&2; exit 2;;
+    --as|--as-group|--as-uid|--cache-dir|--request-timeout|--v|--vmodule|--profile|--profile-output)
+      if ! $command_seen; then expect_global_value=true; fi;;
+    -n|--namespace) expect_namespace=true;;
+    --namespace=*|-n=*)
+      ns="${arg#*=}"
+      [[ "$ns" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ && ${#ns} -le 63 ]] || { echo "Refusing empty or invalid namespace." >&2; exit 2; };;
+    -*) :;;
+    *)
+      if ! $command_seen; then
+        command_seen=true
+        [[ "$arg" != config ]] || config_subcommand=true
+      fi;;
+  esac
+done
+$expect_namespace && { echo "Namespace flag needs a value." >&2; exit 2; }
+# Reject incomplete config inspection. The small guard intentionally permits only
+# direct read-only config subcommands; inspect with k config view, not config flags.
+$config_subcommand && { echo "Choose a read-only config subcommand." >&2; exit 2; }
+export KUBECONFIG="$CONFIG"
+exec kubectl --kubeconfig="$CONFIG" --context=kind-ks-lab "$@"

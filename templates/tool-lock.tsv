@@ -1,0 +1,4 @@
+tool	version	official-release-url	checksum-or-signature	verified-on
+kind	v0.33.0	https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0	record-upstream-verification	YYYY-MM-DD
+kubectl	v1.36.4	https://dl.k8s.io/	record-result-from-install-client	YYYY-MM-DD
+calico	v3.33.1	https://docs.tigera.io/calico/latest/getting-started/kubernetes/kind	record-reviewed-manifest-hashes	YYYY-MM-DD
