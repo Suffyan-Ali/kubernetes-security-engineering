@@ -1,0 +1,32 @@
+name: Import reviewed curriculum
+on:
+  push:
+    paths: ['.github/workflows/import-curriculum.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'Suffyan-Ali/kubernetes-security-engineering'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Install offline validation dependency
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml
+      - name: Verify and publish the reviewed source history
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' 'bd313924cd8eabe23fae4e54089007dac5ed81cd9f8a025254abd8d8d19aaad7' 'security-curriculum.bundle' | sha256sum --check -
+          git bundle verify security-curriculum.bundle
+          git fetch ./security-curriculum.bundle refs/heads/main:refs/remotes/curriculum/main
+          git config user.name 'Suffyan Ali'
+          git config user.email '176799151+Suffyan-Ali@users.noreply.github.com'
+          git merge --allow-unrelated-histories --no-ff --no-commit refs/remotes/curriculum/main
+          git rm security-curriculum.bundle
+          make verify PYTHON=/usr/bin/python3
+          git commit -m 'feat: publish reviewed Kubernetes security engineering curriculum'
+          git push origin HEAD:main
