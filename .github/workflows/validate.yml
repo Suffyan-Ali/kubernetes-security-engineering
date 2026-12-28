@@ -1,0 +1,38 @@
+name: Validate curriculum
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install YAML parser
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml
+      - name: Validate code, manifests and local documentation links
+        run: make verify PYTHON=/usr/bin/python3
+  integration:
+    if: github.event_name != 'pull_request'
+    needs: offline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install prerequisites
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml jq openssl
+      - name: Install pinned kind and kubectl
+        run: bash tools/install-ci-tools.sh
+      - name: Exercise a disposable Kubernetes cluster
+        run: bash tools/integration-test.sh
